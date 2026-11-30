@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "SiteProfile": {
+      "title": "SiteProfile",
+      "description": "Public showcase profile metadata and hero settings for the website owner.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "bio": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "location": { "type": "string", "maxLength": 80 },
+        "heroImageUrl": { "type": "string", "maxLength": 500000 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "tagline", "bio", "ownerUid", "updatedAt"]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Life milestone or visual bucket list item tracked across life categories.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["Health", "Craft", "Travel", "Learning", "Career", "Personal"] },
+        "type": { "type": "string", "enum": ["milestone", "bucket_item"] },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "achieved"] },
+        "progress": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "achievedDate": { "type": "string", "maxLength": 20 },
+        "reflection": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 500000 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "type", "status", "progress", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Recurring life activity or daily habit tracked on the habit grid and yearly heatmap.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["Health", "Craft", "Travel", "Learning", "Career", "Personal"] },
+        "targetFrequency": { "type": "string", "enum": ["daily", "weekdays", "weekly"] },
+        "currentStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "targetFrequency", "currentStreak", "bestStreak", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Daily completion record for a habit on a specific YYYY-MM-DD date.",
+      "type": "object",
+      "properties": {
+        "habitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "completed": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["habitId", "date", "completed", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Personal diary entry with mood, visibility, and optional links to people met.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 15000 },
+        "mood": { "type": "string", "enum": ["Reflective", "Grateful", "Joyful", "Focused", "Nostalgic", "Calm"] },
+        "entryDate": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "tags": { "type": "array" },
+        "taggedPersonIds": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "mood", "entryDate", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "PersonProfile": {
+      "title": "PersonProfile",
+      "description": "Detailed profile for someone met in life, with a special letter/tribute section.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "relationship": { "type": "string", "enum": ["Friend", "Mentor", "Family", "Colleague", "Travel Companion", "Acquaintance"] },
+        "avatarUrl": { "type": "string", "maxLength": 500000 },
+        "metWhere": { "type": "string", "maxLength": 160 },
+        "metWhen": { "type": "string", "maxLength": 40 },
+        "birthday": { "type": "string", "maxLength": 30 },
+        "interests": { "type": "array" },
+        "sharedMoments": { "type": "array" },
+        "specialNote": { "type": "string", "maxLength": 10000 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "relationship", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "PersonPhoto": {
+      "title": "PersonPhoto",
+      "description": "A shared photograph together stored under a person profile.",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "maxLength": 500000 },
+        "caption": { "type": "string", "maxLength": 300 },
+        "takenDate": { "type": "string", "maxLength": 30 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "visibility", "ownerUid", "createdAt"]
+    },
+    "CreativeItem": {
+      "title": "CreativeItem",
+      "description": "Personal GIF, artwork, moodboard item, canvas sketch, or project note.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "kind": { "type": "string", "enum": ["gif", "artwork", "moodboard", "sketch", "note"] },
+        "mediaUrl": { "type": "string", "maxLength": 500000 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "boardName": { "type": "string", "maxLength": 80 },
+        "aspectRatio": { "type": "string", "enum": ["square", "landscape", "portrait"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kind", "aspectRatio", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "OccasionCard": {
+      "title": "OccasionCard",
+      "description": "Animated GIF digital greeting card created for special occasions.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "occasion": { "type": "string", "enum": ["Birthday", "Anniversary", "Graduation", "Thank You", "Celebration", "Holiday", "Custom"] },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "gifUrl": { "type": "string", "maxLength": 500000 },
+        "animationStyle": { "type": "string", "enum": ["envelope", "confetti", "kinetic", "minimal"] },
+        "accentTone": { "type": "string", "enum": ["cobalt", "rose", "sage", "amber", "ink"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "occasion", "recipientName", "senderName", "message", "animationStyle", "accentTone", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "SocialConnection": {
+      "title": "SocialConnection",
+      "description": "Linked online profile or channel (YouTube, Instagram, Facebook, WhatsApp, etc.) with learning purpose and daily screen-time budget.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["YouTube", "Instagram", "Facebook", "WhatsApp", "LinkedIn", "GitHub", "X", "Website"] },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "profileUrl": { "type": "string", "maxLength": 500 },
+        "purpose": { "type": "string", "maxLength": 300 },
+        "dailyBudgetMinutes": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "handle", "dailyBudgetMinutes", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "LearningTopic": {
+      "title": "LearningTopic",
+      "description": "Topic picked up from a connected online profile with scheduled learning notifications and topic screentime tracking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sourcePlatform": { "type": "string", "enum": ["YouTube", "Instagram", "Facebook", "WhatsApp", "LinkedIn", "GitHub", "X", "Website"] },
+        "connectionId": { "type": "string", "maxLength": 128 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["Health", "Craft", "Travel", "Learning", "Career", "Personal"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["queued", "learning", "mastered"] },
+        "progress": { "type": "integer" },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderMinutes": { "type": "integer" },
+        "reminderTime": { "type": "string", "maxLength": 10 },
+        "dailyScreenLimitMinutes": { "type": "integer" },
+        "loggedMinutesToday": { "type": "integer" },
+        "totalMinutesSpent": { "type": "integer" },
+        "lastStudiedDate": { "type": "string", "maxLength": 20 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "sourcePlatform", "category", "status", "progress", "reminderEnabled", "reminderMinutes", "dailyScreenLimitMinutes", "loggedMinutesToday", "totalMinutesSpent", "visibility", "ownerUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/siteProfile/{profileId}": {
+      "schema": { "$ref": "#/entities/SiteProfile" },
+      "description": "Public showcase profile metadata for the owner."
+    },
+    "/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "Life milestones and visual bucket list items."
+    },
+    "/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "Daily life habits tracked for streaks and heatmaps."
+    },
+    "/habitLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HabitLog" },
+      "description": "Daily check-in logs for each habit."
+    },
+    "/diaries/{diaryId}": {
+      "schema": { "$ref": "#/entities/DiaryEntry" },
+      "description": "Personal public and private diary entries."
+    },
+    "/people/{personId}": {
+      "schema": { "$ref": "#/entities/PersonProfile" },
+      "description": "People met in life with details and special letters."
+    },
+    "/people/{personId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/PersonPhoto" },
+      "description": "Shared photographs together under a person profile."
+    },
+    "/creativeItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CreativeItem" },
+      "description": "Uploaded GIFs, artwork, moodboards, sketches, and creative notes."
+    },
+    "/occasionCards/{cardId}": {
+      "schema": { "$ref": "#/entities/OccasionCard" },
+      "description": "Shareable animated GIF occasion digital cards."
+    },
+    "/socialConnections/{connectionId}": {
+      "schema": { "$ref": "#/entities/SocialConnection" },
+      "description": "Online profiles across YouTube, Instagram, Facebook, WhatsApp, and other networks."
+    },
+    "/learningTopics/{topicId}": {
+      "schema": { "$ref": "#/entities/LearningTopic" },
+      "description": "Learning topics picked from online profiles with notification schedules and topic screentime logs."
+    }
+  }
+}

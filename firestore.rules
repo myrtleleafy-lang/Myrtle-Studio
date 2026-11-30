@@ -1,0 +1,368 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'myrtleleafy@gmail.com';
+    }
+
+    function isValidVisibility(v) {
+      return v is string && v in ['public', 'private'];
+    }
+
+    function isValidCategory(c) {
+      return c is string && c in ['Health', 'Craft', 'Travel', 'Learning', 'Career', 'Personal'];
+    }
+
+    function isValidDateString(s, maxLen) {
+      return s is string && s.size() <= maxLen;
+    }
+
+    function isValidBoundedStringArray(arr, maxCount, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxCount
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll(['displayName', 'tagline', 'bio', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'tagline', 'bio', 'location', 'heroImageUrl', 'ownerUid', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 180
+        && data.bio is string && data.bio.size() >= 1 && data.bio.size() <= 1200
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 500000))
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll(['title', 'category', 'type', 'status', 'progress', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'category', 'type', 'status', 'progress', 'priority', 'targetDate', 'achievedDate', 'reflection', 'imageUrl', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1200))
+        && isValidCategory(data.category)
+        && data.type is string && data.type in ['milestone', 'bucket_item']
+        && data.status is string && data.status in ['planned', 'in_progress', 'achieved']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && (!('priority' in data) || (data.priority is string && data.priority in ['low', 'medium', 'high']))
+        && (!('targetDate' in data) || isValidDateString(data.targetDate, 20))
+        && (!('achievedDate' in data) || isValidDateString(data.achievedDate, 20))
+        && (!('reflection' in data) || (data.reflection is string && data.reflection.size() <= 1000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['title', 'category', 'targetFrequency', 'currentStreak', 'bestStreak', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'targetFrequency', 'currentStreak', 'bestStreak', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isValidCategory(data.category)
+        && data.targetFrequency is string && data.targetFrequency in ['daily', 'weekdays', 'weekly']
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 5000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 5000
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidHabitLog(data) {
+      return data.keys().hasAll(['habitId', 'date', 'completed', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['habitId', 'date', 'completed', 'note', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.habitId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.completed is bool
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDiary(data) {
+      return data.keys().hasAll(['title', 'content', 'mood', 'entryDate', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'content', 'mood', 'entryDate', 'tags', 'taggedPersonIds', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 15000
+        && data.mood is string && data.mood in ['Reflective', 'Grateful', 'Joyful', 'Focused', 'Nostalgic', 'Calm']
+        && data.entryDate is string && data.entryDate.size() >= 1 && data.entryDate.size() <= 20
+        && (!('tags' in data) || isValidBoundedStringArray(data.tags, 8, 40))
+        && (!('taggedPersonIds' in data) || isValidBoundedStringArray(data.taggedPersonIds, 10, 128))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPerson(data) {
+      return data.keys().hasAll(['name', 'relationship', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'relationship', 'avatarUrl', 'metWhere', 'metWhen', 'birthday', 'interests', 'sharedMoments', 'specialNote', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.relationship is string && data.relationship in ['Friend', 'Mentor', 'Family', 'Colleague', 'Travel Companion', 'Acquaintance']
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500000))
+        && (!('metWhere' in data) || (data.metWhere is string && data.metWhere.size() <= 160))
+        && (!('metWhen' in data) || (data.metWhen is string && data.metWhen.size() <= 40))
+        && (!('birthday' in data) || (data.birthday is string && data.birthday.size() <= 30))
+        && (!('interests' in data) || isValidBoundedStringArray(data.interests, 10, 60))
+        && (!('sharedMoments' in data) || isValidBoundedStringArray(data.sharedMoments, 12, 200))
+        && (!('specialNote' in data) || (data.specialNote is string && data.specialNote.size() <= 10000))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPersonPhoto(data) {
+      return data.keys().hasAll(['url', 'visibility', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['url', 'caption', 'takenDate', 'visibility', 'ownerUid', 'createdAt'])
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 500000
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 300))
+        && (!('takenDate' in data) || (data.takenDate is string && data.takenDate.size() <= 30))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCreativeItem(data) {
+      return data.keys().hasAll(['title', 'kind', 'aspectRatio', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'kind', 'mediaUrl', 'notes', 'boardName', 'aspectRatio', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.kind is string && data.kind in ['gif', 'artwork', 'moodboard', 'sketch', 'note']
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 500000))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 3000))
+        && (!('boardName' in data) || (data.boardName is string && data.boardName.size() <= 80))
+        && data.aspectRatio is string && data.aspectRatio in ['square', 'landscape', 'portrait']
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOccasionCard(data) {
+      return data.keys().hasAll(['title', 'occasion', 'recipientName', 'senderName', 'message', 'animationStyle', 'accentTone', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'occasion', 'recipientName', 'senderName', 'message', 'gifUrl', 'animationStyle', 'accentTone', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.occasion is string && data.occasion in ['Birthday', 'Anniversary', 'Graduation', 'Thank You', 'Celebration', 'Holiday', 'Custom']
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 100
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 3000
+        && (!('gifUrl' in data) || (data.gifUrl is string && data.gifUrl.size() <= 500000))
+        && data.animationStyle is string && data.animationStyle in ['envelope', 'confetti', 'kinetic', 'minimal']
+        && data.accentTone is string && data.accentTone in ['cobalt', 'rose', 'sage', 'amber', 'ink']
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPlatform(p) {
+      return p is string && p in ['YouTube', 'Instagram', 'Facebook', 'WhatsApp', 'LinkedIn', 'GitHub', 'X', 'Website'];
+    }
+
+    function isValidSocialConnection(data) {
+      return data.keys().hasAll(['platform', 'handle', 'dailyBudgetMinutes', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['platform', 'handle', 'profileUrl', 'purpose', 'dailyBudgetMinutes', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isValidPlatform(data.platform)
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 100
+        && (!('profileUrl' in data) || (data.profileUrl is string && data.profileUrl.size() <= 500))
+        && (!('purpose' in data) || (data.purpose is string && data.purpose.size() <= 300))
+        && data.dailyBudgetMinutes is int && data.dailyBudgetMinutes >= 0 && data.dailyBudgetMinutes <= 1440
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLearningTopic(data) {
+      return data.keys().hasAll(['title', 'sourcePlatform', 'category', 'status', 'progress', 'reminderEnabled', 'reminderMinutes', 'dailyScreenLimitMinutes', 'loggedMinutesToday', 'totalMinutesSpent', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'sourcePlatform', 'connectionId', 'sourceUrl', 'category', 'notes', 'status', 'progress', 'reminderEnabled', 'reminderMinutes', 'reminderTime', 'dailyScreenLimitMinutes', 'loggedMinutesToday', 'totalMinutesSpent', 'lastStudiedDate', 'visibility', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidPlatform(data.sourcePlatform)
+        && (!('connectionId' in data) || (data.connectionId is string && data.connectionId.size() <= 128))
+        && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500))
+        && isValidCategory(data.category)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && data.status is string && data.status in ['queued', 'learning', 'mastered']
+        && data.progress is int && data.progress >= 0 && data.progress <= 100
+        && data.reminderEnabled is bool
+        && data.reminderMinutes is int && data.reminderMinutes >= 0 && data.reminderMinutes <= 1440
+        && (!('reminderTime' in data) || (data.reminderTime is string && data.reminderTime.size() <= 10))
+        && data.dailyScreenLimitMinutes is int && data.dailyScreenLimitMinutes >= 5 && data.dailyScreenLimitMinutes <= 720
+        && data.loggedMinutesToday is int && data.loggedMinutesToday >= 0 && data.loggedMinutesToday <= 1440
+        && data.totalMinutesSpent is int && data.totalMinutesSpent >= 0 && data.totalMinutesSpent <= 1000000
+        && (!('lastStudiedDate' in data) || isValidDateString(data.lastStudiedDate, 20))
+        && isValidVisibility(data.visibility)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // =========================================================================
+    // Collection Match Blocks
+    // =========================================================================
+    match /siteProfile/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if true;
+      allow create: if isOwner() && isValidId(profileId) && isValidSiteProfile(incoming());
+      allow update: if isOwner() && isValidId(profileId) && isValidSiteProfile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'tagline', 'bio', 'location', 'heroImageUrl', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(profileId);
+    }
+
+    match /milestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(milestoneId) && isValidMilestone(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(milestoneId) && isValidMilestone(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'type', 'status', 'progress', 'priority', 'targetDate', 'achievedDate', 'reflection', 'imageUrl', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(milestoneId);
+    }
+
+    match /habits/{habitId} {
+      allow get: if isValidId(habitId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(habitId) && isValidHabit(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(habitId) && isValidHabit(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'targetFrequency', 'currentStreak', 'bestStreak', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(habitId);
+    }
+
+    match /habitLogs/{logId} {
+      allow get: if isValidId(logId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(logId) && isValidHabitLog(incoming()) && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/habits/$(incoming().habitId));
+      allow update: if isOwner() && isValidId(logId) && isValidHabitLog(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().habitId == existing().habitId
+        && incoming().date == existing().date
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'note', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(logId);
+    }
+
+    match /diaries/{diaryId} {
+      allow get: if isValidId(diaryId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(diaryId) && isValidDiary(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(diaryId) && isValidDiary(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'mood', 'entryDate', 'tags', 'taggedPersonIds', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(diaryId);
+    }
+
+    match /people/{personId} {
+      allow get: if isValidId(personId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(personId) && isValidPerson(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(personId) && isValidPerson(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relationship', 'avatarUrl', 'metWhere', 'metWhen', 'birthday', 'interests', 'sharedMoments', 'specialNote', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(personId);
+
+      // Master Gate on shared photos subcollection
+      match /photos/{photoId} {
+        allow get: if isValidId(personId) && isValidId(photoId)
+          && ((existing().visibility == 'public' && get(/databases/$(database)/documents/people/$(personId)).data.visibility == 'public') || isOwner());
+        allow list: if resource.data.visibility == 'public' || isOwner();
+        allow create: if isOwner() && isValidId(personId) && isValidId(photoId)
+          && isValidPersonPhoto(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/people/$(personId))
+          && get(/databases/$(database)/documents/people/$(personId)).data.ownerUid == request.auth.uid
+          && (incoming().visibility == 'private' || get(/databases/$(database)/documents/people/$(personId)).data.visibility == 'public');
+        allow update: if isOwner() && isValidId(personId) && isValidId(photoId)
+          && isValidPersonPhoto(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && get(/databases/$(database)/documents/people/$(personId)).data.ownerUid == request.auth.uid
+          && (incoming().visibility == 'private' || get(/databases/$(database)/documents/people/$(personId)).data.visibility == 'public')
+          && incoming().diff(existing()).affectedKeys().hasOnly(['url', 'caption', 'takenDate', 'visibility']);
+        allow delete: if isOwner() && isValidId(personId) && isValidId(photoId);
+      }
+    }
+
+    match /creativeItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(itemId) && isValidCreativeItem(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(itemId) && isValidCreativeItem(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'mediaUrl', 'notes', 'boardName', 'aspectRatio', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(itemId);
+    }
+
+    match /occasionCards/{cardId} {
+      allow get: if isValidId(cardId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(cardId) && isValidOccasionCard(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(cardId) && isValidOccasionCard(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'occasion', 'recipientName', 'senderName', 'message', 'gifUrl', 'animationStyle', 'accentTone', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(cardId);
+    }
+
+    match /socialConnections/{connectionId} {
+      allow get: if isValidId(connectionId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(connectionId) && isValidSocialConnection(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(connectionId) && isValidSocialConnection(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'handle', 'profileUrl', 'purpose', 'dailyBudgetMinutes', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(connectionId);
+    }
+
+    match /learningTopics/{topicId} {
+      allow get: if isValidId(topicId) && (existing().visibility == 'public' || isOwner());
+      allow list: if resource.data.visibility == 'public' || isOwner();
+      allow create: if isOwner() && isValidId(topicId) && isValidLearningTopic(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner() && isValidId(topicId) && isValidLearningTopic(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sourcePlatform', 'connectionId', 'sourceUrl', 'category', 'notes', 'status', 'progress', 'reminderEnabled', 'reminderMinutes', 'reminderTime', 'dailyScreenLimitMinutes', 'loggedMinutesToday', 'totalMinutesSpent', 'lastStudiedDate', 'visibility', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(topicId);
+    }
+  }
+}
